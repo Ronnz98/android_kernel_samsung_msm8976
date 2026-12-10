@@ -165,14 +165,22 @@ static bool retransmits_timed_out(struct sock *sk,
 {
 	unsigned int linear_backoff_thresh, start_ts;
 	unsigned int rto_base = syn_set ? TCP_TIMEOUT_INIT : TCP_RTO_MIN;
+	struct sk_buff *q_head;
+
+	if (unlikely(!sk))
+		return false;
 
 	if (!inet_csk(sk)->icsk_retransmits)
 		return false;
 
-	if (unlikely(!tcp_sk(sk)->retrans_stamp))
-		start_ts = TCP_SKB_CB(tcp_write_queue_head(sk))->when;
-	else
+	if (unlikely(!tcp_sk(sk)->retrans_stamp)) {
+		q_head = tcp_write_queue_head(sk);
+		if (unlikely(!q_head))
+			return false;
+		start_ts = TCP_SKB_CB(q_head)->when;
+	} else {
 		start_ts = tcp_sk(sk)->retrans_stamp;
+	}
 
 	if (likely(timeout == 0)) {
 		linear_backoff_thresh = ilog2(TCP_RTO_MAX/rto_base);
